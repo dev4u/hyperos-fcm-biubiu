@@ -35,13 +35,16 @@ MILLET_CACHE="$STATE_DIR/millet.cache"
 FIX_BUDGET=32
 _BUDGET_LEFT=${_BUDGET_LEFT:-$FIX_BUDGET}
 
+. "$MODDIR/lib/i18n.sh"
+c_load_lang
+
 c_log() { echo "[hyperos-fcm] $*"; }
 c_head() { echo ""; echo "== $* =="; }
 
 c_identity_guard() {
     _uid="$(id -u 2>/dev/null)"
     if [ "$_uid" != "2000" ] && [ "$_uid" != "0" ]; then
-        echo "[x] uid=$_uid : Shizuku(ADB) 経由の shell uid 2000、または root モードの Shizuku で実行してください"
+        say core_identity_err "$_uid"
         return 1
     fi
     return 0
@@ -122,7 +125,7 @@ c_unstop_supported() { cmd package help 2>/dev/null | grep -q 'unstop'; }
 
 c_spend() {
     if [ "$_BUDGET_LEFT" -le 0 ]; then
-        echo "[!] コマンド予算($FIX_BUDGET)を使い切りました。以降のシステム設定変更はしません"
+        say core_budget_out "$FIX_BUDGET"
         return 1
     fi
     _BUDGET_LEFT=$((_BUDGET_LEFT - 1))
@@ -300,7 +303,7 @@ c_millet_add_gms() {
         elif [ -f "$CONFIG_DIR/allow_empty_millet" ]; then
             _cur=""
         else
-            echo "[!] $MILLET_KEY が空で読めました（PowerKeeper の再構築中の可能性）。消さないよう書き込みを見送ります（本当に空なら config/allow_empty_millet を作成）"
+            say core_millet_empty "$MILLET_KEY"
             return 1
         fi
     fi
@@ -683,7 +686,7 @@ c_gms_netpolicy() {
 c_net_bounce() {
     _ap="$(settings get global airplane_mode_on 2>/dev/null)"
     if [ "$_ap" = "1" ]; then
-        echo "[i] 機内モードがオンなので切り替えません"
+        say core_airplane_on
         return 1
     fi
     cmd connectivity airplane-mode enable >/dev/null 2>&1 || return 1

@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # HyperOS-FCM options.
-# Usage: opts.sh list | set <night|aurogon|conn|bgops> <on|off> | watch <30|60|120>
+# Usage: opts.sh list | set <night|aurogon|conn|bgops> <on|off> | watch <30|60|120> | lang [auto|zh-CN|en|ja]
 # Turning night or aurogon off also removes what this module wrote
 # (only the GMS entry it added / only its own Aurogon section).
 
@@ -14,6 +14,7 @@ case "${1:-list}" in
     list)
         for o in night aurogon conn bgops; do _show "$o"; done
         echo "watch=$(c_watch_interval)"
+        echo "lang=$(c_lang_setting)"
         ;;
     set)
         case "${2:-}" in night|aurogon|conn|bgops) ;; *) echo "unknown option: ${2:-}"; exit 1 ;; esac
@@ -26,11 +27,22 @@ case "${1:-list}" in
             esac
         fi
         _show "$2"
-        echo "ループ中の service.sh は次の巡回から反映します"
+        say opts_applied_next
         ;;
     watch)
-        case "${2:-}" in 30|60|120) echo "$2" > "$CONFIG_DIR/watch_interval"; echo "watch=$2（service.sh の再起動で反映: sh service.sh --stop の後に service.sh）" ;;
+        case "${2:-}" in 30|60|120) echo "$2" > "$CONFIG_DIR/watch_interval"; say opts_watch_set "$2" ;;
             *) echo "watch must be 30, 60 or 120"; exit 1 ;; esac
         ;;
-    *) echo "usage: opts.sh list | set <night|aurogon|conn|bgops> <on|off> | watch <30|60|120>"; exit 1 ;;
+    lang)
+        case "${2:-}" in
+            "") echo "$(c_lang_setting)" ;;
+            auto|zh-CN|en|ja)
+                echo "$2" > "$CONFIG_DIR/locale"
+                c_reload_lang
+                say opts_lang_set "$2"
+                ;;
+            *) echo "lang must be auto, zh-CN, en or ja"; exit 1 ;;
+        esac
+        ;;
+    *) echo "usage: opts.sh list | set <night|aurogon|conn|bgops> <on|off> | watch <30|60|120> | lang [auto|zh-CN|en|ja]"; exit 1 ;;
 esac

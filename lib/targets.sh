@@ -16,29 +16,29 @@ case "${1:-list}" in
     add)
         [ -n "${2:-}" ] || { echo "usage: targets.sh add <pkg>"; exit 1; }
         if [ "$2" = "$GMS" ]; then
-            echo "$GMS は常時対象です（追加不要）"
+            say targets_gms_always "$GMS"
             exit 0
         fi
         if grep -qx "$2" "$TARGETS_FILE"; then
-            echo "$2 は登録済みです"
+            say targets_registered "$2"
         else
             echo "$2" >> "$TARGETS_FILE"
-            echo "$2 を追加しました"
+            say targets_added "$2"
         fi
         ;;
     remove)
         [ -n "${2:-}" ] || { echo "usage: targets.sh remove <pkg>"; exit 1; }
         if [ "$2" = "$GMS" ]; then
-            echo "$GMS は対象から外せません"
+            say targets_gms_locked "$GMS"
             exit 1
         fi
         grep -vx "$2" "$TARGETS_FILE" > "$TARGETS_FILE.tmp" 2>/dev/null || : > "$TARGETS_FILE.tmp"
         mv "$TARGETS_FILE.tmp" "$TARGETS_FILE"
-        echo "$2 を削除しました"
+        say targets_removed "$2"
         ;;
     reset)
         : > "$TARGETS_FILE"
-        echo "対象を GMS のみにリセットしました"
+        say targets_reset
         ;;
     *)
         echo "usage: targets.sh list|add <pkg>|remove <pkg>|reset"

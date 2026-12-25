@@ -10,10 +10,10 @@ b_mode="${SHIZUKU_MODULE_MODE:-unknown}"
 c_log "module=${SHIZUKU_MODULE_ID:-hyperos_fcm} mode=$b_mode trusted=${SHIZUKU_MODULE_TRUSTED:-?}"
 
 c_identity_guard || exit 1
-c_log "uid OK · boot_count=$(c_boot_count) · 対象=$(c_load_targets | wc -l | tr -d ' ')件"
+c_log "$(t action_targets_log "$(c_boot_count)" "$(c_load_targets | wc -l | tr -d ' ')")"
 
 CHECK_SRC=action_pre sh "$MODDIR/lib/check.sh" || exit 1
 sh "$MODDIR/lib/fix.sh"; rc=$?
-c_head "修復後チェック"
-CHECK_SRC=action_post sh "$MODDIR/lib/check.sh" | grep -E 'JSON:|stopped=|\[x\]|\[!\]|MCS 接続|heartbeat' || true
+c_head "$(t action_post_check)"
+CHECK_SRC=action_post sh "$MODDIR/lib/check.sh" | grep -E 'JSON:|stopped=|\[x\]|\[!\]|MCS|heartbeat' || true
 exit "$rc"

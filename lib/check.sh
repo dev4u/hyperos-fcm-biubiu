@@ -40,98 +40,100 @@ _add_issue() {
     _issues="$_issues\"$(c_json_esc "$1")\""
 }
 
-c_head "HyperOS-FCM 診断 (check)"
+c_head "$(t check_head)"
 echo "ts=$_ts · boot_count=$_bc · ROM=$_ROM_OS ($_ROM_INC) · region=$_ROM_REGION"
 if [ "$_ROM_REGION" != "CN" ]; then
-    echo "[!] 中国版 HyperOS ではない可能性があります（ro.miui.region=$_ROM_REGION）"
+    say check_region_warn "$_ROM_REGION"
 fi
 if [ "$_j_millet" = "true" ]; then
-    echo "[o] Greezer 免除 ($MILLET_KEY) : GMS 登録済み（全 $_j_millet_n 件）"
+    say check_millet_ok "$MILLET_KEY" "$_j_millet_n"
 else
-    echo "[x] Greezer 免除 ($MILLET_KEY) : GMS 未登録（画面オフで GMS が凍結されます）"
+    say check_millet_missing "$MILLET_KEY"
     _add_issue "millet_no_gms"
 fi
 if [ "$_o_night" = "true" ]; then
     if [ "$_j_game" = "true" ]; then
-        echo "[o] 夜間保護 ($GAME_KEY) : GMS 登録済み"
+        say check_night_ok "$GAME_KEY"
     else
-        echo "[!] 夜間保護 ($GAME_KEY) : GMS 未登録"
+        say check_night_missing "$GAME_KEY"
         _add_issue "game_no_gms"
     fi
 else
-    echo "[i] 夜間保護 ($GAME_KEY) : オフ"
+    say check_night_off "$GAME_KEY"
 fi
 case "$_j_aur" in
-    yes) echo "[o] Aurogon 放送制御 : 対象アプリの FCM 受信は許可" ;;
-    na)  echo "[i] Aurogon 放送制御 : GMS 以外の対象なし" ;;
+    yes) say check_aur_yes ;;
+    na)  say check_aur_na ;;
     *)
         if [ "$_o_aur" = "true" ]; then
-            echo "[x] Aurogon 放送制御 : FCM 受信が制限される対象あり"; _add_issue "aurogon_blocked"
+            say check_aur_blocked; _add_issue "aurogon_blocked"
         else
-            echo "[!] Aurogon 放送制御 : FCM 受信が制限される対象あり（保護オフ）"
+            say check_aur_blocked_off
         fi ;;
 esac
-echo "[i] オプション : 夜間保護=$_o_night · Aurogon=$_o_aur · 接続保護=$_o_conn · BG許可=$_o_bg · 監視間隔=${_o_wi}s"
+say check_opts "$_o_night" "$_o_aur" "$_o_conn" "$_o_bg" "$_o_wi"
 if [ "$_j_greezer" = "true" ]; then
     case "$_j_limiter" in
-        false) echo "[o] Greezer GMS リミッター : 無効" ;;
-        true)  echo "[x] Greezer GMS リミッター : 有効（再起動で戻るので fix で無効化）"; _add_issue "gms_limiter_on" ;;
-        *)     echo "[i] Greezer GMS リミッター : この版は状態を表示しない" ;;
+        false) say check_lim_off ;;
+        true)  say check_lim_on; _add_issue "gms_limiter_on" ;;
+        *)     say check_lim_na ;;
     esac
-    [ "$_j_freeze" -ge 0 ] 2>/dev/null && echo "[i] Greezer の GMS 凍結記録 : $_j_freeze 件（端末に残る累計。直後に増えていなければ OK）"
+    [ "$_j_freeze" -ge 0 ] 2>/dev/null && say check_freeze_count "$_j_freeze"
 else
-    echo "[i] greezer サービスなし"
+    say check_no_greezer
 fi
 case "$_j_sock" in
-    true)  echo "[o] FCM ソケット (5228-5230) : ESTABLISHED" ;;
-    false) echo "[x] FCM ソケット (5228-5230) : 確立なし"; _add_issue "no_fcm_socket" ;;
-    *)     echo "[i] FCM ソケット : /proc/net を読めず確認不可" ;;
+    true)  say check_sock_ok ;;
+    false) say check_sock_bad; _add_issue "no_fcm_socket" ;;
+    *)     say check_sock_na ;;
 esac
 
 if [ "$_GCM_ALIVE" = "true" ]; then
-    echo "[o] GcmService : 稼働中 (pid=$_GCM_PID)"
+    say check_gcm_ok "$_GCM_PID"
 else
-    echo "[x] GcmService : 応答なし（プッシュ経路が落ちている可能性）"
+    say check_gcm_bad
     _add_issue "gcm_down"
 fi
 case "$_MCS_CONN" in
-    true) echo "[o] MCS 接続   : Connected" ;;
+    true) say check_mcs_ok ;;
     false)
-        echo "[x] MCS 接続   : Not connected${_MCS_ALARM:+ · 再接続=$_MCS_ALARM}"
-        [ -n "$_MCS_ERR" ] && echo "    - 直近エラー: $_MCS_ERR"
-        [ -n "$_MCS_LATE" ] && echo "    - アラーム遅延: $_MCS_LATE"
+        _suf=""
+        [ -n "$_MCS_ALARM" ] && _suf="$(t check_reconnect_suffix "$_MCS_ALARM")"
+        say check_mcs_bad "$_suf"
+        [ -n "$_MCS_ERR" ] && say check_mcs_err "$_MCS_ERR"
+        [ -n "$_MCS_LATE" ] && say check_mcs_late "$_MCS_LATE"
         _add_issue "mcs_disconnected"
         ;;
-    *) echo "[!] MCS 接続   : 状態不明" ;;
+    *) say check_mcs_unknown ;;
 esac
 case "$_NET_TCP" in
-    true)  echo "[o] mtalk.google.com:5228 : 到達可${_NET_DNS:+ ($_NET_DNS)}（shell から。GMS 個別のファイアウォールは反映されない）" ;;
+    true)  _dns=""; [ -n "$_NET_DNS" ] && _dns=" ($_NET_DNS)"; say check_net_ok "$_dns" ;;
     false)
         if [ -z "$_NET_DNS" ]; then
-            echo "[x] mtalk.google.com : 名前解決できず（DNS / プライベート DNS / VPN を確認）"
+            say check_net_dns_fail
         else
-            echo "[x] mtalk.google.com:5228 ($_NET_DNS) : 接続できず（回線・VPN・ファイアウォールが 5228 を塞いでいる可能性）"
+            say check_net_conn_fail "$_NET_DNS"
         fi
         _add_issue "mtalk_unreachable" ;;
-    *) echo "[i] mtalk.google.com:5228 : nc/timeout が無く確認不可${_NET_DNS:+（DNS=$_NET_DNS）}" ;;
+    *) _dns=""; [ -n "$_NET_DNS" ] && _dns="（DNS=$_NET_DNS）"; say check_net_na "$_dns" ;;
 esac
 case "$_j_np" in
-    ok)      echo "[o] GMS の通信制限 (netpolicy) : なし" ;;
-    blocked) echo "[x] GMS の通信制限 (netpolicy) : 制限あり（設定 → アプリ → Google Play 開発者サービス → 通信/データ使用を許可）"; _add_issue "gms_net_blocked" ;;
-    *)       echo "[i] GMS の通信制限 (netpolicy) : この OS では判定不可" ;;
+    ok)      say check_np_ok ;;
+    blocked) say check_np_blocked; _add_issue "gms_net_blocked" ;;
+    *)       say check_np_na ;;
 esac
 if [ "$_dyn_recv" = "-1" ]; then
-    echo "[!] GMS 動的レシーバー数 : 取得不可（OSのdumpsys形式が未対応の可能性）"
+    say check_dyn_na
 elif [ "$_dyn_recv" = "0" ]; then
-    echo "[!] GMS 動的レシーバー数 : 0件（dumpsys出力からの推定値）"
+    say check_dyn_zero
     _add_issue "dyn_recv=0"
 else
-    echo "[o] GMS 動的レシーバー数 : $_dyn_recv件（dumpsys出力からの推定値）"
+    say check_dyn_ok "$_dyn_recv"
 fi
 
 for pkg in $(c_load_targets); do
     if ! c_pkg_installed "$pkg"; then
-        echo "[!] $pkg : 未インストール"
+        say check_not_installed "$pkg"
         _st_json='"missing"'; _wl_json=false; _bk=-1
         _np="na"; _on="default"; _ob="default"; _oa="default"; _as="na"
         _add_issue "missing:$pkg"
@@ -142,7 +144,7 @@ for pkg in $(c_load_targets); do
         _np="$_PROBE_NOTIF_PERM"
         _on="$_OP_NOTIF"; _ob="$_OP_BG"; _oa="$_OP_ANYBG"
         if [ "$_PROBE_STOPPED" = "true" ]; then
-            echo "[x] $pkg : stopped=true（放送を受け取れません）"
+            say check_stopped_true "$pkg"
             [ "$pkg" = "$GMS" ] && _j_gms_stopped=true
             _add_issue "stopped:$pkg"
         else
@@ -152,7 +154,7 @@ for pkg in $(c_load_targets); do
             _wl_json=true
         else
             _wl_json=false
-            echo "    - Doze ホワイトリスト未登録"
+            say check_no_wl
             _add_issue "no_wl:$pkg"
         fi
         _as="na"
@@ -160,21 +162,21 @@ for pkg in $(c_load_targets); do
             _as="$(c_autostart_view "$pkg")"
             case "$_as" in
                 enabled|unknown) ;;
-                partial) echo "    - MIUI 自動起動: 一部のみ許可（op 10008/10053 が不一致）"; _add_issue "autostart:$pkg=partial" ;;
-                *) echo "    - MIUI 自動起動: 無効"; _add_issue "autostart:$pkg=disabled" ;;
+                partial) say check_as_partial; _add_issue "autostart:$pkg=partial" ;;
+                *) say check_as_disabled; _add_issue "autostart:$pkg=disabled" ;;
             esac
         fi
         _bk="$(c_bucket "$pkg")"
         if ! c_bucket_ok "$_bk" && [ "$_bk" != "-1" ]; then
-            echo "    - スタンバイバケット: $(c_bucket_label "$_bk")（active/exempted ではない）"
+            say check_bucket "$(c_bucket_label "$_bk")"
             _add_issue "bucket:$pkg=$_bk"
         fi
         if [ "$_np" = "denied" ] || [ "$_on" = "ignore" ] || [ "$_on" = "deny" ]; then
-            echo "    [!] 通知権限に制限あり (permission=$_np, appop=$_on)"
+            say check_notif_blocked "$_np" "$_on"
             _add_issue "notif_blocked:$pkg"
         fi
         if [ "$_ob" = "ignore" ] || [ "$_ob" = "deny" ] || [ "$_oa" = "ignore" ] || [ "$_oa" = "deny" ]; then
-            echo "    [!] バックグラウンド実行制限あり (RUN_IN_BACKGROUND=$_ob, RUN_ANY_IN_BACKGROUND=$_oa)"
+            say check_bg_blocked "$_ob" "$_oa"
             _add_issue "bg_blocked:$pkg"
         fi
     fi
