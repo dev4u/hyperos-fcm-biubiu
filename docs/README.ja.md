@@ -12,7 +12,7 @@
 
 守る経路：
 
-1. **Greezer 免除リスト** `MILLET_NO_RESTRICT_APP`（カンマ区切り）に GMS を追記。既存の登録は全部残す。PowerKeeper がアプリの更新時に書き換えるので、60秒ごとに見張って戻す。読み取りが空だった時は（再構築中の可能性）、キャッシュが無ければ書き込まない
+1. **Greezer 免除リスト** `MILLET_NO_RESTRICT_APP`（カンマ区切り）に GMS を追記。既存の登録は全部残す。PowerKeeper がアプリの更新時に書き換えるので、60秒ごとに見張って戻す。読み取りが空だった時は（再構築中の可能性）書き込みを見送る。本当に空の端末では `config/allow_empty_millet` を作ると GMS 単独で書き込む
 2. **夜間保護**（`night`、既定オン）`com.miui.game.allowlist` に GMS を追記。HyperOS 4 は MILLET に入っていても夜間に GMS を凍結するため。同じ値の書き込みでは再読み込みされないので、起動ごとに一度だけ末尾の `_` で通知する。オフにすると、このモジュールが足した GMS だけを消す
 3. **Aurogon 放送制御**（`aurogon`、既定オン）`aurogon_enable` が対象アプリへの FCM 放送を止めないよう、印付きの自前ルールを1つだけ維持。他のルールは触らず、`broadcastctrl:false` は上書きしない
 4. **Greezer の GMS リミッター** を無効化（再起動で戻るので毎回かけ直す）
@@ -27,7 +27,7 @@
 
 ## 使い方
 
-1. Releases の `HyperOS-FCM-0.3.0.zip` を Shevery → Modules → Install from ZIP
+1. Releases の `HyperOS-FCM-0.3.4.zip` を Shevery → Modules → Install from ZIP
 2. Access mode = Full access、Allow background actions をオン
 3. モジュールカードの Action を一度実行
 4. 通知を守りたいアプリを `targets.sh add <パッケージ名>` か WebUI で追加

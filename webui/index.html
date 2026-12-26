@@ -264,11 +264,13 @@ function render(j){
   if (!j) return;
   LAST_J = j;
   if (j.ts) $('last-ts').textContent = j.ts;
+  var ao = j.opts || {};
   var milletOk = j.millet_gms === true, gameOk = j.game_gms === true;
-  setDot('d-millet', milletOk ? (gameOk ? 'ok' : 'warn') : 'bad', 'm-millet',
+  var nightOn = ao.night !== false;
+  setDot('d-millet', milletOk ? ((gameOk || !nightOn) ? 'ok' : 'warn') : 'bad', 'm-millet',
     'MILLET: ' + (milletOk ? T('common_registered') : T('common_unregistered')) + (typeof j.millet_count === 'number' ? T('count_total', j.millet_count) : '') +
     ' · game allowlist: ' + (gameOk ? T('common_registered') : T('common_unregistered')) + ' · ' + (j.rom || '?') + ' / region=' + (j.region || '?'));
-  var aur = j.aurogon, ao = j.opts || {};
+  var aur = j.aurogon;
   setDot('d-aur', aur === 'yes' || aur === 'na' ? 'ok' : (ao.aurogon ? 'bad' : 'warn'), 'm-aur',
     (aur === 'yes' ? T('aur_allowed') : (aur === 'na' ? T('aur_no_targets') : T('aur_blocked'))) +
     T('protection_label') + (ao.aurogon ? T('opt_on') : T('opt_off')));
@@ -508,6 +510,7 @@ function addTarget(){
   runScript('lib/targets.sh', 'add ' + p).then(function(r){
     if (r && r.stdout) log(String(r.stdout).trim());
     if (r && refused(r) && !BR.blocked) enterBlocked();
+    if (r && r.exitCode === 0) log(T('log_target_pending'));
     $('pkgInput').value = '';
     busy(false); refreshTargets();
   });
@@ -516,6 +519,7 @@ function removeTarget(p){
   busy(true); log('▶ targets.sh remove ' + p);
   runScript('lib/targets.sh', 'remove ' + p).then(function(r){
     if (r && r.stdout) log(String(r.stdout).trim());
+    if (r && r.exitCode === 0) log(T('log_target_removed_keep'));
     busy(false); refreshTargets();
   });
 }
@@ -523,6 +527,7 @@ function resetTargets(){
   busy(true); log('▶ targets.sh reset');
   runScript('lib/targets.sh', 'reset').then(function(r){
     if (r && r.stdout) log(String(r.stdout).trim());
+    if (r && r.exitCode === 0) log(T('log_target_reset_keep'));
     busy(false); refreshTargets();
   });
 }

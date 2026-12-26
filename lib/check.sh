@@ -12,7 +12,6 @@ _src="${CHECK_SRC:-manual}"
 _ts="$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)"
 _bc="$(c_boot_count)"
 c_rom_info
-c_millet_cache
 _j_millet=false; c_millet_has_gms && _j_millet=true
 _j_millet_n="$(c_millet_count)"
 _j_game=false; c_game_has_gms && _j_game=true
@@ -107,7 +106,7 @@ case "$_MCS_CONN" in
     *) say check_mcs_unknown ;;
 esac
 case "$_NET_TCP" in
-    true)  _dns=""; [ -n "$_NET_DNS" ] && _dns=" ($_NET_DNS)"; say check_net_ok "$_dns" ;;
+    true)  _dns=""; [ -n "$_NET_DNS" ] && _dns="$(t check_dns_suffix "$_NET_DNS")"; say check_net_ok "$_dns" ;;
     false)
         if [ -z "$_NET_DNS" ]; then
             say check_net_dns_fail
@@ -115,7 +114,7 @@ case "$_NET_TCP" in
             say check_net_conn_fail "$_NET_DNS"
         fi
         _add_issue "mtalk_unreachable" ;;
-    *) _dns=""; [ -n "$_NET_DNS" ] && _dns="（DNS=$_NET_DNS）"; say check_net_na "$_dns" ;;
+    *) _dns=""; [ -n "$_NET_DNS" ] && _dns="$(t check_dns_suffix "$_NET_DNS")"; say check_net_na "$_dns" ;;
 esac
 case "$_j_np" in
     ok)      say check_np_ok ;;
@@ -148,7 +147,7 @@ for pkg in $(c_load_targets); do
             [ "$pkg" = "$GMS" ] && _j_gms_stopped=true
             _add_issue "stopped:$pkg"
         else
-            echo "[o] $pkg : stopped=false"
+            say check_stopped_false "$pkg"
         fi
         if c_whitelisted "$pkg"; then
             _wl_json=true

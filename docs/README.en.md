@@ -12,7 +12,7 @@ The main cause is not Doze. Xiaomi's process freezer **Greezer** freezes the `co
 
 This module guards these routes with a detect → fix → verify cycle:
 
-1. **Greezer exemption list** — `Settings.System MILLET_NO_RESTRICT_APP` (comma separated). Greezer skips packages in it. GMS is appended; every existing entry is kept. PowerKeeper rewrites this list on app installs/updates, so a 60-second watch re-adds GMS. If a read comes back empty (PowerKeeper rebuilding), nothing is written unless a cached copy exists.
+1. **Greezer exemption list** — `Settings.System MILLET_NO_RESTRICT_APP` (comma separated). Greezer skips packages in it. GMS is appended; every existing entry is kept. PowerKeeper rewrites this list on app installs/updates, so a 60-second watch re-adds GMS. If a read comes back empty (PowerKeeper rebuilding), the write is skipped; if the list is genuinely empty, create `config/allow_empty_millet` to let the module write GMS alone.
 2. **Night protection** (option `night`, on by default) — `Settings.System com.miui.game.allowlist` (underscore separated). HyperOS 4 freezes GMS overnight even when it is in the MILLET list; this list stops that. GMS is appended, and once per boot the value is nudged (a trailing `_`) because an identical write does not make the framework reload it. Turning the option off removes GMS only if this module added it.
 2b. **Aurogon broadcast control** (option `aurogon`, on by default) — `Settings.Global aurogon_enable` can block `com.google.android.c2dm.intent.RECEIVE` to an app. The module keeps one marked section of its own that allows the FCM broadcast for guarded apps, leaves every other rule alone, and never overrides `broadcastctrl:false`. Turning the option off deletes only that section.
 3. **Greezer GMS limiter** — `dumpsys greezer IM GMS disable` and `dumpsys greezer LM add com.google.android.gms`. Volatile; re-applied after each reboot.
@@ -34,7 +34,7 @@ After a repair, GMS is thawed (`com.xiaomi.mipush.REFRESH_WHITE_LIST_ACTION` wit
 
 ## Installation
 
-1. Download `HyperOS-FCM-0.3.0.zip` from Releases
+1. Download `HyperOS-FCM-0.3.4.zip` from Releases
 2. Shevery → Modules → Install from ZIP
 3. Apply the Access mode settings above, then run the module card's Action once
 4. Add the apps you want push for: `targets.sh add org.telegram.messenger` (or from the WebUI)

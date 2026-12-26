@@ -31,7 +31,6 @@ HISTORY_FILE="$STATE_DIR/history.jsonl"
 LAST_HB_FILE="$STATE_DIR/last-hb.json"
 MILLET_KEY="MILLET_NO_RESTRICT_APP"
 GAME_KEY="com.miui.game.allowlist"
-MILLET_CACHE="$STATE_DIR/millet.cache"
 FIX_BUDGET=32
 _BUDGET_LEFT=${_BUDGET_LEFT:-$FIX_BUDGET}
 
@@ -84,8 +83,74 @@ c_pkg_installed() { cmd package path "$1" >/dev/null 2>&1; }
 # once one argument exceeds 128 KB. Capture to a file and grep the file.
 c_tmp() {
     mkdir -p "$STATE_DIR/tmp" 2>/dev/null
-    echo "$STATE_DIR/tmp/$1"
+    echo "$STATE_DIR/tmp/$$-$1"
 }
+
+# Best-effort mkdir lock. The owner file stores pid, /proc start time and boot
+# id so a dead holder (including a reused PID after a reboot) does not block.
+_c_proc_start() {
+    [ -r "/proc/$1/stat" ] || return 1
+    sed 's/^.*) //' "/proc/$1/stat" 2>/dev/null | awk '{print $20}'
+}
+
+_c_boot_id() {
+    _cbid="$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)"
+    [ -n "$_cbid" ] || _cbid="$(c_boot_count)"
+    echo "$_cbid"
+}
+
+# Returns 0 when the lock owner is alive and matches; 1 when stale; 2 when
+# the owner file is missing or unreadable (may still be being created).
+_c_lock_owner_alive() {
+    _la_op=""; _la_st=""; _la_bt=""
+    if [ -r "$1/pid" ]; then
+        read -r _la_op _la_st _la_bt < "$1/pid" 2>/dev/null || true
+    fi
+    case "$_la_op" in ''|*[!0-9]*) return 2 ;; esac
+    _la_cst="$(_c_proc_start "$_la_op")"
+    if [ -n "$_la_cst" ] && [ "$_la_cst" = "$_la_st" ] && [ "$(_c_boot_id)" = "$_la_bt" ]; then
+        return 0
+    fi
+    return 1
+}
+
+c_lock() {
+    _lk="$1"; _lw="${2:-3}"; _li=0; _reap="$_lk.reap"
+    while :; do
+        if mkdir "$_lk" 2>/dev/null; then
+            if printf '%s %s %s\n' "$$" "$(_c_proc_start "$$")" "$(_c_boot_id)" > "$_lk/pid" 2>/dev/null; then
+                return 0
+            fi
+            rm -rf "$_lk" 2>/dev/null
+            return 1
+        fi
+        _c_lock_owner_alive "$_lk"; _lo=$?
+        if [ "$_lo" -eq 1 ] || { [ "$_lo" -eq 2 ] && [ "$_li" -ge 2 ]; }; then
+            # Serialize stale-lock reaping so two contenders cannot both delete
+            # a fresh lock that the other just created.
+            if mkdir "$_reap" 2>/dev/null; then
+                printf '%s %s %s\n' "$$" "$(_c_proc_start "$$")" "$(_c_boot_id)" > "$_reap/pid" 2>/dev/null
+                _c_lock_owner_alive "$_lk"; _lo2=$?
+                if [ "$_lo2" -eq 1 ] || { [ "$_lo2" -eq 2 ] && [ "$_li" -ge 2 ]; }; then
+                    rm -rf "$_lk" 2>/dev/null
+                fi
+                rm -rf "$_reap" 2>/dev/null
+            else
+                _c_lock_owner_alive "$_reap"; _ro=$?
+                if [ "$_ro" -eq 1 ] || { [ "$_ro" -eq 2 ] && [ "$_li" -ge 5 ]; }; then
+                    rm -rf "$_reap" 2>/dev/null
+                fi
+            fi
+        fi
+        if [ "$_li" -ge "$_lw" ]; then
+            return 1
+        fi
+        sleep 1
+        _li=$((_li + 1))
+    done
+}
+
+c_unlock() { rm -rf "$1" 2>/dev/null || true; }
 
 # One package dump sets _PROBE_STOPPED and _PROBE_NOTIF_PERM.
 c_probe_pkg_dump() {
@@ -226,17 +291,22 @@ c_gms_dyn_receivers() {
 
 c_history_append() {
     mkdir -p "$STATE_DIR" 2>/dev/null || return 0
-    printf '%s\n' "$1" >> "$HISTORY_FILE" 2>/dev/null || return 0
-    _lines="$(wc -l < "$HISTORY_FILE" 2>/dev/null | tr -d ' ')"
-    case "$_lines" in
-        ''|*[!0-9]*) ;;
-        *)
-            if [ "$_lines" -gt 60 ]; then
-                tail -n 60 "$HISTORY_FILE" > "$HISTORY_FILE.tmp" 2>/dev/null && \
-                    mv "$HISTORY_FILE.tmp" "$HISTORY_FILE" 2>/dev/null || true
-            fi
-            ;;
-    esac
+    if c_lock "$STATE_DIR/history.lock" 5; then
+        printf '%s\n' "$1" >> "$HISTORY_FILE" 2>/dev/null
+        _lines="$(wc -l < "$HISTORY_FILE" 2>/dev/null | tr -d ' ')"
+        case "$_lines" in
+            ''|*[!0-9]*) ;;
+            *)
+                if [ "$_lines" -gt 60 ]; then
+                    tail -n 60 "$HISTORY_FILE" > "$HISTORY_FILE.$$.tmp" 2>/dev/null && \
+                        mv "$HISTORY_FILE.$$.tmp" "$HISTORY_FILE" 2>/dev/null || \
+                        rm -f "$HISTORY_FILE.$$.tmp" 2>/dev/null
+                fi
+                ;;
+        esac
+        c_unlock "$STATE_DIR/history.lock"
+    fi
+    return 0
 }
 
 # --- HyperOS (CN) specific ---------------------------------------------
@@ -287,7 +357,7 @@ c_millet_count() {
 
 # Append GMS without dropping existing entries. A read taken while
 # PowerKeeper rebuilds the list can come back empty; never write GMS alone
-# over an empty read unless a cached copy of the list exists.
+# over an empty read unless config/allow_empty_millet explicitly opts in.
 c_millet_add_gms() {
     _cur=""
     _i=0
@@ -298,9 +368,7 @@ c_millet_add_gms() {
         sleep 1
     done
     if [ -z "$(_c_millet_entries "$_cur")" ]; then
-        if [ -s "$MILLET_CACHE" ]; then
-            _cur="$(cat "$MILLET_CACHE" 2>/dev/null)"
-        elif [ -f "$CONFIG_DIR/allow_empty_millet" ]; then
+        if [ -f "$CONFIG_DIR/allow_empty_millet" ]; then
             _cur=""
         else
             say core_millet_empty "$MILLET_KEY"
@@ -312,14 +380,6 @@ c_millet_add_gms() {
     c_spend || return 1
     _c_sys_put "$MILLET_KEY" "$_new" || return 1
     c_millet_has_gms
-}
-
-# Remember the last good list so an empty read never wipes it.
-c_millet_cache() {
-    _cv="$(_c_sys_get "$MILLET_KEY")"
-    [ -n "$(_c_millet_entries "$_cv")" ] || return 0
-    mkdir -p "$STATE_DIR" 2>/dev/null || return 0
-    printf '%s' "$_cv" > "$MILLET_CACHE" 2>/dev/null || true
 }
 
 c_game_has_gms() { _c_sys_get "$GAME_KEY" | tr '_' '\n' | grep -qx "$GMS"; }
@@ -376,13 +436,13 @@ c_greezer_limiter() {
 }
 
 # Disable the explicit GMS limiter (volatile, resets on reboot) and put GMS
-# back on Greezer's ordinary allowlist.
+# back on Greezer's ordinary allowlist. Success requires verified "false".
 c_greezer_relax() {
     c_greezer_available || return 1
     c_spend || return 1
     dumpsys greezer IM GMS disable >/dev/null 2>&1
     dumpsys greezer LM add "$GMS" >/dev/null 2>&1
-    [ "$(c_greezer_limiter)" != "true" ]
+    [ "$(c_greezer_limiter)" = "false" ]
 }
 
 c_gms_uid() {
@@ -639,14 +699,15 @@ c_bgops_allow() {
 # ------------------------------------------------------ FCM app scanner
 # Third-party packages that declare an FCM/GCM receiver or service.
 c_scan_fcm_apps() {
+    _sf="$(c_tmp scan.txt)"; _s3="$(c_tmp scan3.txt)"
     {
         cmd package query-receivers --brief -a com.google.android.c2dm.intent.RECEIVE 2>/dev/null
         cmd package query-services --brief -a com.google.firebase.MESSAGING_EVENT 2>/dev/null
-    } | sed -n 's#^[[:space:]]*\([A-Za-z][A-Za-z0-9_.]*\)/.*#\1#p' | sort -u > "$STATE_DIR/scan.tmp" 2>/dev/null
-    pm list packages -3 2>/dev/null | sed 's/^package://' | sort -u > "$STATE_DIR/scan3.tmp" 2>/dev/null
-    comm -12 "$STATE_DIR/scan.tmp" "$STATE_DIR/scan3.tmp" 2>/dev/null || \
-        grep -Fxf "$STATE_DIR/scan3.tmp" "$STATE_DIR/scan.tmp" 2>/dev/null
-    rm -f "$STATE_DIR/scan.tmp" "$STATE_DIR/scan3.tmp"
+    } | sed -n 's#^[[:space:]]*\([A-Za-z][A-Za-z0-9_.]*\)/.*#\1#p' | sort -u > "$_sf" 2>/dev/null
+    pm list packages -3 2>/dev/null | sed 's/^package://' | sort -u > "$_s3" 2>/dev/null
+    comm -12 "$_sf" "$_s3" 2>/dev/null || \
+        grep -Fxf "$_s3" "$_sf" 2>/dev/null
+    rm -f "$_sf" "$_s3" 2>/dev/null
 }
 
 # --- Network reachability of the FCM server --------------------------
@@ -659,8 +720,9 @@ c_net_probe() {
     fi
     printf '' | timeout 5 nc -w 3 mtalk.google.com 5228 >/dev/null 2>&1
     case "$?" in
-        0|124) _NET_TCP="true" ;;
-        *) _NET_TCP="false" ;;
+        0)   _NET_TCP="true" ;;
+        124) _NET_TCP="null" ;;
+        *)   _NET_TCP="false" ;;
     esac
 }
 
@@ -683,16 +745,28 @@ c_gms_netpolicy() {
 # Force GMS to re-evaluate its MCS connection by toggling airplane mode for a
 # few seconds. A network change resets GCM's reconnect backoff, which the
 # GCM_RECONNECT/heartbeat broadcasts do not. Explicit user action only.
+_c_net_bounce_off() {
+    cmd connectivity airplane-mode disable >/dev/null 2>&1
+    if [ "$(settings get global airplane_mode_on 2>/dev/null)" = "1" ]; then
+        sleep 1
+        cmd connectivity airplane-mode disable >/dev/null 2>&1
+    fi
+}
+
 c_net_bounce() {
     _ap="$(settings get global airplane_mode_on 2>/dev/null)"
     if [ "$_ap" = "1" ]; then
         say core_airplane_on
         return 1
     fi
-    cmd connectivity airplane-mode enable >/dev/null 2>&1 || return 1
+    if ! cmd connectivity airplane-mode enable >/dev/null 2>&1; then
+        _c_net_bounce_off
+        return 1
+    fi
+    trap '_c_net_bounce_off; exit 1' INT TERM HUP
+    trap '_c_net_bounce_off' EXIT
     sleep 3
-    cmd connectivity airplane-mode disable >/dev/null 2>&1
-    # If the disable failed, leave nothing on.
-    [ "$(settings get global airplane_mode_on 2>/dev/null)" = "1" ] && cmd connectivity airplane-mode disable >/dev/null 2>&1
-    return 0
+    _c_net_bounce_off
+    trap - INT TERM HUP EXIT
+    [ "$(settings get global airplane_mode_on 2>/dev/null)" != "1" ]
 }

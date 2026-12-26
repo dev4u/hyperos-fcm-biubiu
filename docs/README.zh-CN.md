@@ -12,7 +12,7 @@
 
 本模块通过「检测 → 修复 → 验证」循环守护以下环节：
 
-1. **Greezer 豁免列表** — `Settings.System MILLET_NO_RESTRICT_APP`（逗号分隔）。Greezer 会跳过列表中的包。模块向其中追加 GMS，并保留所有已有条目。PowerKeeper 会在应用安装或更新时改写该列表，因此模块每 60 秒检查一次并补回 GMS。如果读到空值（可能是 PowerKeeper 正在重建），且没有缓存副本，就不写入。
+1. **Greezer 豁免列表** — `Settings.System MILLET_NO_RESTRICT_APP`（逗号分隔）。Greezer 会跳过列表中的包。模块向其中追加 GMS，并保留所有已有条目。PowerKeeper 会在应用安装或更新时改写该列表，因此模块每 60 秒检查一次并补回 GMS。如果读到空值（可能是 PowerKeeper 正在重建），就跳过写入；列表确实为空时，创建 `config/allow_empty_millet` 后才会只写入 GMS。
 2. **夜间保护**（选项 `night`，默认开启）— `Settings.System com.miui.game.allowlist`（下划线分隔）。HyperOS 4 即使 GMS 已在 MILLET 列表中，夜间仍会冻结它，这个列表可以阻止这种情况。模块会追加 GMS，并且每次开机只通过末尾加一个 `_` 的方式触发一次重新加载，因为写入相同值不会让框架重新读取。关闭该选项时，只删除本模块自己添加的 GMS。
 3. **Aurogon 广播控制**（选项 `aurogon`，默认开启）— `Settings.Global aurogon_enable` 可能拦截发给应用的 `com.google.android.c2dm.intent.RECEIVE` 广播。模块只维护一条带标记的自有规则，用于允许守护目标应用接收 FCM 广播；不改动其他规则，也绝不覆盖 `broadcastctrl:false`。关闭该选项时只删除这一节。
 4. **Greezer GMS 限制器** — 执行 `dumpsys greezer IM GMS disable` 和 `dumpsys greezer LM add com.google.android.gms`。该状态易失，每次重启后都要重新应用。
@@ -34,7 +34,7 @@
 
 ## 安装
 
-1. 从 Releases 下载 `HyperOS-FCM-0.3.0.zip`
+1. 从 Releases 下载 `HyperOS-FCM-0.3.4.zip`
 2. 打开 Shevery → Modules → Install from ZIP 安装
 3. 按上面的要求设置 Access mode，然后在模块卡片上执行一次 Action
 4. 添加需要守护推送的应用：`targets.sh add org.telegram.messenger`（或通过 WebUI 添加）

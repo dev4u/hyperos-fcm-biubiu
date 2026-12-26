@@ -13,19 +13,53 @@ c_identity_guard || exit 0
 mkdir -p "$STATE_DIR" 2>/dev/null || exit 0
 
 PID_FILE="$STATE_DIR/service.pid"
+LOOP_LOCK="$STATE_DIR/service.lock"
 LOG_FILE="$STATE_DIR/service.log"
 MAX_PER_BOOT=3
 COOLDOWN_SEC=1800
 
-_s_log() {
-    printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" "$*" >> "$LOG_FILE" 2>/dev/null
-    _log_lines="$(wc -l < "$LOG_FILE" 2>/dev/null | tr -d ' ')"
-    case "$_log_lines" in
-        ''|*[!0-9]*) ;;
-        *) if [ "$_log_lines" -gt 300 ]; then
-               tail -n 150 "$LOG_FILE" > "$LOG_FILE.tmp" 2>/dev/null && mv "$LOG_FILE.tmp" "$LOG_FILE" 2>/dev/null || true
-           fi ;;
+_pid_is_loop() {
+    case "$1" in ''|*[!0-9]*) return 1 ;; esac
+    [ -r "/proc/$1/cmdline" ] || return 1
+    _pcl="$(tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null)"
+    case "$_pcl" in
+        *"$MODDIR/service.sh --loop"*) return 0 ;;
+        *"service.sh --loop"*)
+            [ "$(readlink "/proc/$1/cwd" 2>/dev/null)" = "$MODDIR" ] && return 0
+            ;;
     esac
+    return 1
+}
+
+_loop_pid() {
+    _lp=""
+    if [ -f "$LOOP_LOCK/pid" ]; then
+        _lp="$(cut -d' ' -f1 < "$LOOP_LOCK/pid" 2>/dev/null)"
+    fi
+    case "$_lp" in ''|*[!0-9]*) _lp="" ;; esac
+    if [ -n "$_lp" ] && _pid_is_loop "$_lp"; then echo "$_lp"; return 0; fi
+    _lp=""
+    if [ -f "$PID_FILE" ]; then
+        _lp="$(cat "$PID_FILE" 2>/dev/null)"
+    fi
+    case "$_lp" in ''|*[!0-9]*) _lp="" ;; esac
+    if [ -n "$_lp" ] && _pid_is_loop "$_lp"; then echo "$_lp"; return 0; fi
+    return 1
+}
+
+_s_log() {
+    _sl_line="[$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null)] $*"
+    if c_lock "$LOG_FILE.lock" 5; then
+        printf '%s\n' "$_sl_line" >> "$LOG_FILE" 2>/dev/null
+        _log_lines="$(wc -l < "$LOG_FILE" 2>/dev/null | tr -d ' ')"
+        case "$_log_lines" in
+            ''|*[!0-9]*) ;;
+            *) if [ "$_log_lines" -gt 300 ]; then
+                   tail -n 150 "$LOG_FILE" > "$LOG_FILE.$$.tmp" 2>/dev/null && mv "$LOG_FILE.$$.tmp" "$LOG_FILE" 2>/dev/null || rm -f "$LOG_FILE.$$.tmp" 2>/dev/null
+               fi ;;
+        esac
+        c_unlock "$LOG_FILE.lock"
+    fi
 }
 
 _reset_ledger_if_new_boot() {
@@ -67,11 +101,9 @@ _mark_intervene() {
 # Sets _GUARD_FIXED / _GUARD_ACT. Returns 0 when something was repaired.
 _millet_guard() {
     _GUARD_FIXED=0; _GUARD_ACT=""
-    c_millet_cache
     if ! c_millet_has_gms; then
         if c_millet_add_gms >/dev/null 2>&1; then
             _GUARD_FIXED=$((_GUARD_FIXED + 1)); _GUARD_ACT="millet+gms"
-            c_millet_cache
             _s_log "GMS re-added to MILLET_NO_RESTRICT_APP (verified)"
         else
             _s_log "MILLET_NO_RESTRICT_APP repair failed, unverified or skipped (empty read)"
@@ -88,8 +120,12 @@ _millet_guard() {
                 _s_log "com.miui.game.allowlist repair failed or unverified"
             fi
         elif [ "$(cat "$STATE_DIR/game_reload_done" 2>/dev/null)" != "$(c_boot_count)" ]; then
-            c_game_signal_reload >/dev/null 2>&1 && _s_log "game allowlist reload signalled"
-            c_boot_count > "$STATE_DIR/game_reload_done" 2>/dev/null
+            if c_game_signal_reload >/dev/null 2>&1; then
+                _s_log "game allowlist reload signalled"
+                c_boot_count > "$STATE_DIR/game_reload_done" 2>/dev/null
+            else
+                _s_log "game allowlist reload failed (will retry)"
+            fi
         fi
     elif [ -f "$GAME_OWNED" ]; then
         if c_game_cleanup >/dev/null 2>&1; then
@@ -116,6 +152,10 @@ _millet_guard() {
 
 _patrol_once() {
     _src="${1:-service}"
+    if ! c_lock "$STATE_DIR/patrol.lock" 90; then
+        _s_log "patrol skipped (another patrol is running)"
+        return 0
+    fi
     _BUDGET_LEFT=$FIX_BUDGET
     _reset_ledger_if_new_boot
     _fixed=0
@@ -223,11 +263,13 @@ _patrol_once() {
     if c_opt conn && [ "$_fixed" -eq 0 ] && [ "$_MCS_CONN" != "false" ]; then
         # Connection protection: periodic reconnect request on every patrol.
         c_thaw_reconnect
+        _last_kick="$(c_epoch)"
         _s_log "connection protection: periodic GCM reconnect requested"
         _conn_kick=1
     fi
     if [ "$_fixed" -gt 0 ] || [ "$_MCS_CONN" = "false" ]; then
         c_thaw_reconnect
+        _last_kick="$(c_epoch)"
         sleep 2
         c_heartbeat_3 >/dev/null 2>&1 || true
         _append_action "hb:mcs=$_HB_RC1,now=$_HB_RC2,proxy=$_HB_RC3"
@@ -236,33 +278,38 @@ _patrol_once() {
     fi
     _s_log "patrol done: fixed=$_fixed"
     CHECK_SRC="$_src" sh "$MODDIR/lib/check.sh" >/dev/null 2>&1 || true
+    c_unlock "$STATE_DIR/patrol.lock"
 }
 
 if [ "${1:-}" = "--stop" ]; then
-    if [ -f "$PID_FILE" ]; then
-        _old="$(cat "$PID_FILE" 2>/dev/null)"
-        case "$_old" in ''|*[!0-9]*) _old="" ;; esac
-        if [ -n "$_old" ] && [ "$_old" != "$$" ]; then
+    if _old="$(_loop_pid)"; then
+        if [ "$_old" != "$$" ]; then
             kill "$_old" 2>/dev/null || true
         fi
         rm -f "$PID_FILE" 2>/dev/null || true
         echo "periodic patrol stopped (if it was running)"
     else
+        rm -f "$PID_FILE" 2>/dev/null || true
         echo "periodic patrol is not running"
     fi
     exit 0
 fi
 
 if [ "${1:-}" = "--loop" ]; then
-    if [ -f "$PID_FILE" ]; then
-        _old="$(cat "$PID_FILE" 2>/dev/null)"
-        case "$_old" in ''|*[!0-9]*) _old="" ;; esac
-        if [ -n "$_old" ] && [ "$_old" != "$$" ] && kill -0 "$_old" 2>/dev/null; then
-            exit 0
-        fi
+    # Reject an already running loop (including legacy PID-only instances)
+    # before taking the single-instance lock.
+    if _loop_pid >/dev/null 2>&1; then
+        exit 0
     fi
-    printf '%s' "$$" > "$PID_FILE" 2>/dev/null || exit 0
-    trap 'if [ "$(cat "$PID_FILE" 2>/dev/null)" = "$$" ]; then rm -f "$PID_FILE"; fi; exit 0' INT TERM HUP EXIT
+    # Allow five rounds to reap an ownerless reap lock, then two more to
+    # replace the stale loop lock and acquire it in this invocation.
+    if ! c_lock "$LOOP_LOCK" 8; then
+        exit 0
+    fi
+    printf '%s' "$$" > "$PID_FILE" 2>/dev/null || true
+    trap 'if [ "$(cut -d" " -f1 "$LOOP_LOCK/pid" 2>/dev/null)" = "$$" ]; then rm -rf "$LOOP_LOCK" 2>/dev/null; fi; if [ "$(cat "$PID_FILE" 2>/dev/null)" = "$$" ]; then rm -f "$PID_FILE"; fi; exit 0' INT TERM HUP EXIT
+
+    _last_kick=0
 
     _interval=900
     if [ -f "$CONFIG_DIR/interval" ]; then
@@ -271,7 +318,6 @@ if [ "${1:-}" = "--loop" ]; then
     fi
     _tick="$(c_watch_interval)"
     _s_log "patrol loop started pid=$$ interval=${_interval}s watch=${_tick}s conn_protect=$(c_opt conn && echo on || echo off) (stop with: sh $MODDIR/service.sh --stop)"
-    _last_kick=0
     [ "$_interval" -lt "$_tick" ] && _tick="$_interval"
     _waited=0
     while :; do
@@ -303,11 +349,7 @@ fi
 # Initial service pass, then start one detached periodic loop if absent.
 _patrol_once service
 _loop_alive=0
-if [ -f "$PID_FILE" ]; then
-    _old="$(cat "$PID_FILE" 2>/dev/null)"
-    case "$_old" in ''|*[!0-9]*) _old="" ;; esac
-    if [ -n "$_old" ] && kill -0 "$_old" 2>/dev/null; then _loop_alive=1; fi
-fi
+if _loop_pid >/dev/null 2>&1; then _loop_alive=1; fi
 if [ "$_loop_alive" = "0" ]; then
     nohup sh "$MODDIR/service.sh" --loop >> "$LOG_FILE" 2>&1 </dev/null &
     _s_log "periodic patrol requested (default interval 900s)"

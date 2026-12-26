@@ -37,16 +37,17 @@ if [ "${1:-}" = "--net-bounce" ]; then
         [ -n "$_MCS_ALARM" ] && _suf="$(t fix_reconnect_suffix "$_MCS_ALARM")"
         say fix_mcs_after "$_before" "$_MCS_CONN" "$_suf"
         c_history_append "{\"ts\":\"$(c_json_esc "$_ts")\",\"src\":\"netbounce\",\"issues\":[],\"fixed\":0,\"actions\":[\"airplane-toggle\"],\"mcs_connected\":$_MCS_CONN}"
+        exit 0
     else
         say fix_net_bounce_fail
+        exit 1
     fi
-    exit 0
 fi
 
 if [ "$_hb_only" = "1" ]; then
-    c_head "GCM heartbeat broadcasts (3 kinds)"
+    c_head "$(t fix_hb_head)"
     c_heartbeat_3 || true
-    echo "MCS_HEARTBEAT result=$_HB_RC1 · ACTION_HEARTBEAT_NOW result=$_HB_RC2 · GcmSenderProxy SEND result=$_HB_RC3"
+    say fix_hb_results "$_HB_RC1" "$_HB_RC2" "$_HB_RC3"
     say fix_hb_mcs_state "$_HB_CONN"
     c_history_append "{\"ts\":\"$(c_json_esc "$_ts")\",\"src\":\"heartbeat\",\"issues\":[],\"fixed\":0,\"actions\":[\"hb:mcs=$_HB_RC1,now=$_HB_RC2,proxy=$_HB_RC3\"],\"mcs_connected\":$_HB_CONN}"
     exit 0
@@ -55,7 +56,6 @@ fi
 c_head "$(t fix_head)"
 c_rom_info
 [ "$_ROM_REGION" = "CN" ] || say fix_region_warn "$_ROM_REGION"
-c_millet_cache
 
 # 1) Greezer exemption: MILLET_NO_RESTRICT_APP
 if c_millet_has_gms; then
@@ -64,7 +64,6 @@ else
     if c_millet_add_gms; then
         say fix_millet_added "$MILLET_KEY" "$(($(c_millet_count) - 1))"
         _fixed=$((_fixed + 1)); _add_act "millet+gms"
-        c_millet_cache
     else
         say fix_millet_fail "$MILLET_KEY"
     fi
@@ -76,8 +75,10 @@ if c_opt night; then
     if c_game_has_gms; then
         say fix_game_has "$GAME_KEY"
         if [ "$(cat "$STATE_DIR/game_reload_done" 2>/dev/null)" != "$(c_boot_count)" ]; then
-            c_game_signal_reload && say fix_game_reload "$GAME_KEY"
-            c_boot_count > "$STATE_DIR/game_reload_done" 2>/dev/null
+            if c_game_signal_reload; then
+                say fix_game_reload "$GAME_KEY"
+                c_boot_count > "$STATE_DIR/game_reload_done" 2>/dev/null
+            fi
         fi
     else
         if c_game_add_gms; then
@@ -196,7 +197,7 @@ if [ "$_need_hb" = "1" ]; then
     _add_act "thaw+reconnect"
     sleep 2
     c_heartbeat_3 || true
-    echo "[i] heartbeat broadcast results: MCS=$_HB_RC1 · NOW=$_HB_RC2 · PROXY=$_HB_RC3"
+    say fix_hb_results "$_HB_RC1" "$_HB_RC2" "$_HB_RC3"
     say fix_post_mcs "$_HB_CONN"
     _add_act "hb:mcs=$_HB_RC1,now=$_HB_RC2,proxy=$_HB_RC3"
 fi
@@ -204,5 +205,5 @@ fi
 _actions_json="$_actions"
 [ -n "$_actions_json" ] || _actions_json=""
 c_history_append "{\"ts\":\"$(c_json_esc "$_ts")\",\"src\":\"fix\",\"mcs_connected\":$_MCS_CONN,\"gcm_alive\":$_GCM_ALIVE,\"millet_gms\":$(c_millet_has_gms && echo true || echo false),\"game_gms\":$(c_game_has_gms && echo true || echo false),\"issues\":[],\"fixed\":$_fixed,\"actions\":[$_actions_json]}"
-echo "fix done: changes=$_fixed"
+say fix_done "$_fixed"
 exit 0
