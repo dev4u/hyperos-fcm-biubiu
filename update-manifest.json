@@ -1,6 +1,6 @@
 {
   "version": "0.3.4",
   "versionCode": 7,
-  "zipUrl": "https://github.com/kabukabu-a11y/hyperos-fcm/releases/download/v0.3.4/HyperOS-FCM-0.3.4.zip",
+  "zipUrl": "https://github.com/dev4u/hyperos-fcm-biubiu/releases/download/v0.3.4/HyperOS-FCM-0.3.4.zip",
   "changelog": "v0.3.4: Bug fixes: airplane-mode restore/exit status, single-instance service lock and safer PID checks, concurrency-safe temp files/history, stricter MILLET/Greezer verification, safer targets file handling, i18n fixes, clearer WebUI target feedback. / 修复：飞行模式恢复与失败返回码、守护单实例锁与进程身份校验、并发临时文件与历史裁剪、MILLET/Greezer 校验、守护列表误删风险、i18n 与 WebUI 提示等。 / 修正：機内モード復帰と失敗時の終了コード、ループ単一インスタンスロックとプロセス確認、一時ファイル・履歴の競合対策、MILLET/Greezer 検証、対象リスト破損リスク、i18n と WebUI 表示など。\nv0.3.3: New banner image. / 更换了横幅图片。 / バナー画像を変更。\nv0.3.2: Fix: reinstalling/updating failed with NOT_A_MODULE in Shizuku-Next, because files the scripts wrote inside the module folder could not be deleted by the app. Settings and state now live in /data/local/tmp/hyperos_fcm (kept across updates). / 修复：Shizuku-Next 中重新安装或更新会因 NOT_A_MODULE 失败的问题（原因是脚本写入模块内的文件无法被应用删除）。设置和状态已迁移到 /data/local/tmp/hyperos_fcm（更新后仍会保留）。 / 修正：Shizuku-Next で再インストール・更新が NOT_A_MODULE で失敗する問題（スクリプトがモジュール内に書いたファイルをアプリが消せないため）。設定と状態を /data/local/tmp/hyperos_fcm に移動（更新しても残ります）。"
 }

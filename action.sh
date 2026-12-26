@@ -7,7 +7,7 @@ export MODDIR="${MODDIR:-$(cd "$(dirname "$0")" && pwd)}"
 
 say action_head
 b_mode="${SHIZUKU_MODULE_MODE:-unknown}"
-c_log "module=${SHIZUKU_MODULE_ID:-hyperos_fcm} mode=$b_mode trusted=${SHIZUKU_MODULE_TRUSTED:-?}"
+c_log "module=${SHIZUKU_MODULE_ID:-hyperos_fcm_biubiu} mode=$b_mode trusted=${SHIZUKU_MODULE_TRUSTED:-?}"
 
 c_identity_guard || exit 1
 c_log "$(t action_targets_log "$(c_boot_count)" "$(c_load_targets | wc -l | tr -d ' ')")"
