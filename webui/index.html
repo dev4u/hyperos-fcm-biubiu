@@ -353,9 +353,9 @@ function xhrText(p){
 }
 
 function readData(rel){
-  // settings/state live in /data/local/tmp/hyperos_fcm since v0.3.2; the page can't
+  // settings/state live in /data/local/tmp/hyperos_fcm_biubiu since v0.3.4; the page can't
   // read that path itself, so ask the shell, then fall back to the module dir
-  var cmd = 'cat "/data/local/tmp/hyperos_fcm/' + rel + '" 2>/dev/null' + (BR.mod ? ' || cat "' + BR.mod + '/' + rel + '"' : '');
+  var cmd = 'cat "/data/local/tmp/hyperos_fcm_biubiu/' + rel + '" 2>/dev/null' + (BR.mod ? ' || cat "' + BR.mod + '/' + rel + '"' : '');
   var p = null;
   if (BR.kind === 'sync' && !BR.blocked && !BR.dead) p = syncRun(cmd, null);
   else if (BR.kind === 'async' && window.ShizukuNext && typeof window.ShizukuNext.exec === 'function') p = asyncRun(function(){ window.ShizukuNext.exec(cmd); });

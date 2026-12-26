@@ -8,7 +8,7 @@ GMS="com.google.android.gms"
 # makes reinstalling/updating fail (Shizuku-Next: NOT_A_MODULE). They also
 # survive updates this way. Falls back to $MODDIR when /data/local/tmp is
 # not writable.
-DATA_DIR="${FCM_DATA_DIR:-/data/local/tmp/hyperos_fcm}"
+DATA_DIR="${FCM_DATA_DIR:-/data/local/tmp/hyperos_fcm_biubiu}"
 if mkdir -p "$DATA_DIR/config" "$DATA_DIR/state" 2>/dev/null && [ -w "$DATA_DIR/state" ]; then
     if [ ! -f "$DATA_DIR/.seeded" ]; then
         # first run: take the shipped defaults, then any settings an older
@@ -580,7 +580,7 @@ c_watch_interval() {
 # other sections. "broadcastctrl:false" (control disabled) is never overridden.
 AUR_KEY="aurogon_enable"
 AUR_FCM="com.google.android.c2dm.intent.RECEIVE"
-AUR_MARKER="kabukabu.hyperosfcm/__HYPEROS_FCM_AUROGON__"
+AUR_MARKER="biubiu.hyperosfcm/__HYPEROS_FCM_AUROGON__"
 
 _c_glob_get() {
     _gv="$(settings get global "$1" 2>/dev/null)"

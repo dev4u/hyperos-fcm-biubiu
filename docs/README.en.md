@@ -4,7 +4,7 @@
 
 [简体中文](README.zh-CN.md) | **English** | [日本語](README.ja.md)
 
-**FCM push guardian for Chinese Xiaomi HyperOS** — a Shizuku / Shevery ADB module. Shell-only: it runs as the ADB shell identity (uid 2000), or as uid 0 when Shizuku itself runs in root mode, and refuses any other uid. Ported from [ColorOS-FCM](https://github.com/kabukabu-a11y/coloros-fcm) v0.2.0.
+**FCM push guardian for Chinese Xiaomi HyperOS** — a Shizuku / Shevery ADB module. Shell-only: it runs as the ADB shell identity (uid 2000), or as uid 0 when Shizuku itself runs in root mode, and refuses any other uid. Ported from ColorOS-FCM v0.2.0 and related approaches. Repository: [dev4u/hyperos-fcm-biubiu](https://github.com/dev4u/hyperos-fcm-biubiu).
 
 ## Why push dies on China HyperOS
 
@@ -68,10 +68,10 @@ sh <MODDIR>/lib/links.sh autostart|appdetails <pkg>|hidden <pkg>|battery|gcmdiag
 
 ## Credits
 
-Design follows ColorOS-FCM / Berry-FCM. HyperOS mechanisms are based on the public investigations and documented behavior of [HyperOS FCM Fix](https://github.com/dingwen07/hyperos-fcm-fix) (dingwen07: Greezer limiter, night protection, Aurogon, connection protection, auto unstop), [FCM Guard](https://github.com/ReedGAOOO/FCMGuard-HyperOS) (ReedGAOOO: GTALK/MCS heartbeat kick, autostart read-out, FCM app scan, diagnostics shortcut), Kr328/HyperOSFCMFix and kingwatam/hyperos-gms-fcm-fix. No code is copied from those projects; this is original shell code. MIT License.
+Design follows ColorOS-FCM / Berry-FCM. HyperOS mechanisms are based on the public investigations and documented behavior of HyperOS FCM Fix (dingwen07: Greezer limiter, night protection, Aurogon, connection protection, auto unstop), FCM Guard (ReedGAOOO: GTALK/MCS heartbeat kick, autostart read-out, FCM app scan, diagnostics shortcut), Kr328/HyperOSFCMFix and kingwatam/hyperos-gms-fcm-fix. No code is copied from those projects; this is original shell code. MIT License. Repository: [dev4u/hyperos-fcm-biubiu](https://github.com/dev4u/hyperos-fcm-biubiu).
 
 ## Data location
 
-Settings (targets, options) and state (history, last check) are kept in `/data/local/tmp/hyperos_fcm`, outside the module folder, so updates keep them and the module manager can replace the module. Delete that folder to reset.
+Settings (targets, options) and state (history, last check) are kept in `/data/local/tmp/hyperos_fcm_biubiu`, outside the module folder, so updates keep them and the module manager can replace the module. Delete that folder to reset.
 
-Updating from an older version in Shizuku-Next fails with NOT_A_MODULE once; remove the old module folder first: `rm -rf /sdcard/Android/data/moe.shizuku.privileged.api/files/adb_modules/hyperos_fcm`
+Updating from an older version in Shizuku-Next fails with NOT_A_MODULE once; remove the old module folder first: `rm -rf /sdcard/Android/data/moe.shizuku.privileged.api/files/adb_modules/hyperos_fcm_biubiu`

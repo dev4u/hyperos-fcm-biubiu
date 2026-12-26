@@ -4,7 +4,7 @@
 
 **简体中文** | [English](README.en.md) | [日本語](README.ja.md)
 
-**面向中国版 Xiaomi HyperOS 的 FCM 推送守护模块**。采用 Shizuku / Shevery 的 ADB 模块形式，纯 shell 实现：以 ADB shell 身份（uid 2000）运行；若 Shizuku 本身运行在 root 模式则为 uid 0；其他 uid 一律拒绝。移植自 [ColorOS-FCM](https://github.com/kabukabu-a11y/coloros-fcm) v0.2.0。
+**面向中国版 Xiaomi HyperOS 的 FCM 推送守护模块**。采用 Shizuku / Shevery 的 ADB 模块形式，纯 shell 实现：以 ADB shell 身份（uid 2000）运行；若 Shizuku 本身运行在 root 模式则为 uid 0；其他 uid 一律拒绝。移植自 ColorOS-FCM v0.2.0 等方案。项目仓库：[dev4u/hyperos-fcm-biubiu](https://github.com/dev4u/hyperos-fcm-biubiu)。
 
 ## 为什么在中国版 HyperOS 上收不到推送
 
@@ -68,10 +68,10 @@ sh <MODDIR>/lib/links.sh autostart|appdetails <pkg>|hidden <pkg>|battery|gcmdiag
 
 ## 致谢
 
-设计思路参考 ColorOS-FCM / Berry-FCM。HyperOS 相关机制基于 [HyperOS FCM Fix](https://github.com/dingwen07/hyperos-fcm-fix)（dingwen07：Greezer 限制器、夜间保护、Aurogon、连接保护、自动 unstop）、[FCM Guard](https://github.com/ReedGAOOO/FCMGuard-HyperOS)（ReedGAOOO：GTALK/MCS heartbeat 踢活、自启动状态读取、FCM 应用扫描、诊断快捷入口）、Kr328/HyperOSFCMFix 以及 kingwatam/hyperos-gms-fcm-fix 的公开调研和文档化行为。未复制这些项目的任何代码，本项目为原创 shell 代码。MIT License。
+设计思路参考 ColorOS-FCM / Berry-FCM。HyperOS 相关机制基于 HyperOS FCM Fix（dingwen07：Greezer 限制器、夜间保护、Aurogon、连接保护、自动 unstop）、FCM Guard（ReedGAOOO：GTALK/MCS heartbeat 踢活、自启动状态读取、FCM 应用扫描、诊断快捷入口）、Kr328/HyperOSFCMFix 以及 kingwatam/hyperos-gms-fcm-fix 的公开调研和文档化行为。未复制这些项目的任何代码，本项目为原创 shell 代码。MIT License。项目地址：[dev4u/hyperos-fcm-biubiu](https://github.com/dev4u/hyperos-fcm-biubiu)。
 
 ## 数据存放位置
 
-设置（守护目标、选项）和状态（历史、最近一次检查结果）保存在模块目录之外的 `/data/local/tmp/hyperos_fcm`，因此更新后仍会保留，模块管理器也能正常替换模块。如需重置，删除该目录即可。
+设置（守护目标、选项）和状态（历史、最近一次检查结果）保存在模块目录之外的 `/data/local/tmp/hyperos_fcm_biubiu`，因此更新后仍会保留，模块管理器也能正常替换模块。如需重置，删除该目录即可。
 
-如果从旧版本更新时在 Shizuku-Next 中遇到 NOT_A_MODULE，请先删除旧模块文件夹：`rm -rf /sdcard/Android/data/moe.shizuku.privileged.api/files/adb_modules/hyperos_fcm`
+如果从旧版本更新时在 Shizuku-Next 中遇到 NOT_A_MODULE，请先删除旧模块文件夹：`rm -rf /sdcard/Android/data/moe.shizuku.privileged.api/files/adb_modules/hyperos_fcm_biubiu`

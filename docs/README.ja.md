@@ -4,7 +4,7 @@
 
 [简体中文](README.zh-CN.md) | [English](README.en.md) | **日本語**
 
-**中国版 Xiaomi HyperOS 向け FCM プッシュ守護モジュール**。Shizuku / Shevery の ADB モジュール形式、純 shell（uid 2000、root モードの Shizuku なら uid 0）。ColorOS-FCM v0.2.0 からの移植。
+**中国版 Xiaomi HyperOS 向け FCM プッシュ守護モジュール**。Shizuku / Shevery の ADB モジュール形式、純 shell（uid 2000、root モードの Shizuku なら uid 0）。ColorOS-FCM v0.2.0 などの方式を移植。リポジトリ：[dev4u/hyperos-fcm-biubiu](https://github.com/dev4u/hyperos-fcm-biubiu)。
 
 ## なぜ届かないか
 
@@ -45,6 +45,8 @@ MIT License.
 
 ## データの場所
 
-設定（対象アプリ・オプション）と状態（履歴・最後のチェック結果）はモジュールの外の `/data/local/tmp/hyperos_fcm` に保存します。更新しても残り、管理アプリがモジュールを入れ替えられます。初期化したいときはこのフォルダを消してください。
+設定（対象アプリ・オプション）と状態（履歴・最後のチェック結果）はモジュールの外の `/data/local/tmp/hyperos_fcm_biubiu` に保存します。更新しても残り、管理アプリがモジュールを入れ替えられます。初期化したいときはこのフォルダを消してください。
 
-旧版からの更新が NOT_A_MODULE になる場合は、上のコマンドで旧モジュールのフォルダを消してから入れてください：`rm -rf /sdcard/Android/data/moe.shizuku.privileged.api/files/adb_modules/hyperos_fcm`
+旧版からの更新が NOT_A_MODULE になる場合は、上のコマンドで旧モジュールのフォルダを消してから入れてください：`rm -rf /sdcard/Android/data/moe.shizuku.privileged.api/files/adb_modules/hyperos_fcm_biubiu`
+
+リポジトリ：[dev4u/hyperos-fcm-biubiu](https://github.com/dev4u/hyperos-fcm-biubiu)。
